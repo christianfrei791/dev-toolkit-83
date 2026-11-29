@@ -1,29 +1,32 @@
-class AutoClickerError(Exception):
+class DevToolkitError(Exception):
     """Base exception for dev-toolkit-83."""
     pass
 
-class ConfigurationError(AutoClickerError):
-    """Raised when input parameters are invalid."""
+class ClickerConfigurationError(DevToolkitError):
+    """Raised when click intervals or coordinates are invalid."""
     pass
 
-class InputDeviceError(AutoClickerError):
-    """Raised when mouse or keyboard control fails."""
+class HardwareInteractionError(DevToolkitError):
+    """Raised when the mouse driver fails to respond."""
     pass
 
-class ExecutionTimeoutError(AutoClickerError):
-    """Raised when click sequence exceeds duration limits."""
+class PermissionDeniedError(DevToolkitError):
+    """Raised when the OS restricts mouse simulation."""
     pass
 
-def validate_click_interval(interval: float):
-    """Ensures click interval is within safe bounds."""
+def validate_coordinates(x: int, y: int):
+    """Ensures screen coordinates are within sensible bounds."""
+    if x < 0 or y < 0:
+        raise ClickerConfigurationError(f"Negative coordinates detected: {x}, {y}")
+
+def validate_interval(interval: float):
+    """Prevents excessive click speeds that trigger OS throttling."""
     if interval < 0.01:
-        raise ConfigurationError(f"Interval {interval}s too low, min 0.01s")
+        raise ClickerConfigurationError(f"Interval {interval} is too fast for hardware safety")
 
-def handle_device_interaction(func):
-    """Decorator for wrapping hardware interactions."""
-    def wrapper(*args, **kwargs):
-        try:
-            return func(*args, **kwargs)
-        except Exception as e:
-            raise InputDeviceError(f"Hardware interface failed: {e}") from e
-    return wrapper
+# Usage pattern for input sanitization
+if __name__ == "__main__":
+    try:
+        validate_interval(0.001)
+    except ClickerConfigurationError as e:
+        print(f"Configuration failure: {e}")
