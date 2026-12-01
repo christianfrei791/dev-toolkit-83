@@ -1,29 +1,33 @@
 import time
-import pyautogui
-import random
-from typing import Tuple
+import threading
+from typing import Callable
 
-def safe_click(x: int, y: int) -> None:
-    """Performs a mouse click with a small random offset."""
-    offset_x = random.randint(-2, 2)
-    offset_y = random.randint(-2, 2)
-    pyautogui.click(x + offset_x, y + offset_y)
+class ClickOptimizer:
+    """Utility for efficient mouse event scheduling."""
+    def __init__(self, interval: float):
+        self.interval = interval
+        self._running = False
 
-def human_delay(min_sec: float = 0.1, max_sec: float = 0.5) -> None:
-    """Sleeps for a random duration to mimic human interaction."""
-    time.sleep(random.uniform(min_sec, max_sec))
+    def precision_sleep(self, duration: float) -> None:
+        """High-precision sleep using busy-wait for sub-millisecond accuracy."""
+        end_time = time.perf_counter() + duration
+        while time.perf_counter() < end_time:
+            if duration > 0.001:
+                time.sleep(0.0005)
 
-def get_screen_center() -> Tuple[int, int]:
-    """Returns the center coordinates of the primary display."""
-    width, height = pyautogui.size()
-    return (width // 2, height // 2)
+    def run_click_loop(self, action: Callable[[], None], stop_event: threading.Event):
+        """Optimized execution loop minimizing context switching overhead."""
+        last_click = time.perf_counter()
+        while not stop_event.is_set():
+            current_time = time.perf_counter()
+            if current_time - last_click >= self.interval:
+                action()
+                last_click = current_time
+            else:
+                self.precision_sleep(self.interval / 10)
 
-def validate_coordinates(x: int, y: int) -> bool:
-    """Checks if coordinates are within screen boundaries."""
-    width, height = pyautogui.size()
-    return 0 <= x < width and 0 <= y < height
-
-def emergency_stop() -> None:
-    """Forces a mouse move to corner to trigger failsafe."""
-    pyautogui.moveTo(0, 0)
-    raise InterruptedError("Emergency stop triggered by user")
+def get_optimized_intervals(target_cps: float) -> float:
+    """Converts clicks per second to steady-state interval."""
+    if target_cps <= 0:
+        return 1.0
+    return max(0.001, 1.0 / target_cps)
