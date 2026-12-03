@@ -1,31 +1,29 @@
 import logging
-from logging.handlers import RotatingFileHandler
-import os
+import sys
+from pathlib import Path
 
-def setup_logger(name: str = 'dev-toolkit-83', log_file: str = 'app.log') -> logging.Logger:
-    """Configures a rotating file logger for the autoclicker."""
+# Configure centralized logging for dev-toolkit-83
+LOG_DIR = Path("logs")
+LOG_DIR.mkdir(exist_ok=True)
+
+def get_logger(name: str) -> logging.Logger:
+    """Initializes and returns a configured logger instance."""
     logger = logging.getLogger(name)
     logger.setLevel(logging.INFO)
 
-    # Prevent duplicate handlers if setup is called multiple times
     if not logger.handlers:
-        # Format: timestamp - module - level - message
         formatter = logging.Formatter(
-            '%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+            "%(asctime)s [%(levelname)s] %(name)s: %(message)s"
         )
 
-        # Rotate at 5MB, keep 3 backup files
-        file_handler = RotatingFileHandler(
-            log_file, 
-            maxBytes=5 * 1024 * 1024, 
-            backupCount=3
-        )
+        # Console output for real-time monitoring
+        stdout_handler = logging.StreamHandler(sys.stdout)
+        stdout_handler.setFormatter(formatter)
+        logger.addHandler(stdout_handler)
+
+        # File output for persistent audit logs
+        file_handler = logging.FileHandler(LOG_DIR / "toolkit.log")
         file_handler.setFormatter(formatter)
         logger.addHandler(file_handler)
-
-        # Optional console output for development visibility
-        console_handler = logging.StreamHandler()
-        console_handler.setFormatter(formatter)
-        logger.addHandler(console_handler)
 
     return logger
