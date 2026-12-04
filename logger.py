@@ -1,29 +1,35 @@
 import logging
-import sys
-from pathlib import Path
+import os
+from datetime import datetime
 
-# Configure centralized logging for dev-toolkit-83
-LOG_DIR = Path("logs")
-LOG_DIR.mkdir(exist_ok=True)
+# Configure dev-toolkit-83 logging infrastructure
+LOG_FILE = "dev-toolkit.log"
 
-def get_logger(name: str) -> logging.Logger:
-    """Initializes and returns a configured logger instance."""
-    logger = logging.getLogger(name)
-    logger.setLevel(logging.INFO)
+def setup_logger():
+    """Initializes application logger with basic error handling."""
+    logger = logging.getLogger("dev-toolkit")
+    logger.setLevel(logging.DEBUG)
 
-    if not logger.handlers:
-        formatter = logging.Formatter(
-            "%(asctime)s [%(levelname)s] %(name)s: %(message)s"
-        )
+    try:
+        # Ensure log directory is writable
+        handler = logging.FileHandler(LOG_FILE)
+    except (PermissionError, IOError) as e:
+        # Fallback to stdout if file system access fails
+        print(f"Critical: Log file access error: {e}. Defaulting to console.")
+        handler = logging.StreamHandler()
 
-        # Console output for real-time monitoring
-        stdout_handler = logging.StreamHandler(sys.stdout)
-        stdout_handler.setFormatter(formatter)
-        logger.addHandler(stdout_handler)
-
-        # File output for persistent audit logs
-        file_handler = logging.FileHandler(LOG_DIR / "toolkit.log")
-        file_handler.setFormatter(formatter)
-        logger.addHandler(file_handler)
-
+    formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+    handler.setFormatter(formatter)
+    logger.addHandler(handler)
     return logger
+
+def log_exception(logger, exc):
+    """Standardized exception logging for autoclicker failures."""
+    if not isinstance(exc, Exception):
+        return
+    
+    error_msg = f"Caught exception: {type(exc).__name__} - {str(exc)}"
+    logger.error(error_msg)
+
+# Instantiate shared logger for the toolkit
+dev_logger = setup_logger()
